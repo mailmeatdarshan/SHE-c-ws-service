@@ -89,10 +89,6 @@ export function verifyJwtWithJwks(token: string): Promise<JwtPayload> {
     header: JwtHeader,
     callback: (err: Error | null, key?: string) => void,
   ) => {
-    if (!header.kid) {
-      callback(new Error("Token header missing kid"));
-      return;
-    }
     client.getSigningKey(header.kid, (err, key) => {
       if (err) {
         callback(err);
