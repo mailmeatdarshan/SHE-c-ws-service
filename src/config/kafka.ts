@@ -1,4 +1,7 @@
+import config from "config";
 import { Consumer, EachMessagePayload, Kafka } from "kafkajs";
+import { handleOrderEvent } from "../handlers/orderEventHandler";
+import { io } from "../socket";
 import { MessageBroker } from "../types/broker";
 import logger from "./logger";
 
@@ -29,7 +32,7 @@ export class KafkaBroker implements MessageBroker {
     }
   }
 
-  /** Subscribe to Kafka topics and process incoming event payloads. */
+  /** Subscribe to Kafka topics and dispatch order domain events to Socket.IO rooms. */
   async consumeMessage(topics: string[], fromBeginning = false) {
     await this.consumer.subscribe({ topics, fromBeginning });
 
@@ -46,8 +49,23 @@ export class KafkaBroker implements MessageBroker {
           topic,
           partition,
           offset: message.offset,
-          value,
         });
+
+        const orderTopic = config.has("kafka.orderTopic")
+          ? config.get<string>("kafka.orderTopic")
+          : "order";
+
+        try {
+          if (topic === orderTopic) {
+            handleOrderEvent(value, io);
+          }
+        } catch (err) {
+          logger.error("Failed to process Kafka order message", {
+            topic,
+            partition,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       },
     });
   }
