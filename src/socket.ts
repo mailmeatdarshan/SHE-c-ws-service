@@ -15,15 +15,28 @@ import {
 export { ADMIN_ORDERS_ROOM, getUserOrderRoom };
 
 function getAllowedOrigins(): string[] {
-  if (config.has("cors.origins")) {
-    const configured = config.get<unknown>("cors.origins");
-    if (Array.isArray(configured)) {
-      const cleaned = configured
-        .filter((origin): origin is string => typeof origin === "string")
-        .map((origin) => origin.trim())
-        .filter(Boolean);
-      if (cleaned.length > 0) return cleaned;
-    }
+  const fromFrontend = [
+    config.has("frontend.clientUI")
+      ? config.get<unknown>("frontend.clientUI")
+      : null,
+    config.has("frontend.adminUI")
+      ? config.get<unknown>("frontend.adminUI")
+      : null,
+  ];
+  const fromCors = config.has("cors.origins")
+    ? config.get<unknown>("cors.origins")
+    : [];
+
+  const combined = [
+    ...(Array.isArray(fromCors) ? fromCors : []),
+    ...fromFrontend,
+  ]
+    .filter((origin): origin is string => typeof origin === "string")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (combined.length > 0) {
+    return Array.from(new Set(combined));
   }
   return ["http://localhost:5173", "http://localhost:3000"];
 }
