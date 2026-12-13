@@ -1,5 +1,5 @@
 import config from "config";
-import { Consumer, EachMessagePayload, Kafka } from "kafkajs";
+import { Consumer, EachMessagePayload, Kafka, KafkaConfig } from "kafkajs";
 import { handleOrderEvent } from "../handlers/orderEventHandler";
 import { io } from "../socket";
 import { MessageBroker } from "../types/broker";
@@ -9,14 +9,42 @@ export class KafkaBroker implements MessageBroker {
   private consumer: Consumer;
 
   constructor(clientId: string, brokers: string[]) {
-    const kafka = new Kafka({
+    let kafkaConfig: KafkaConfig = {
       clientId,
       brokers,
       retry: {
         initialRetryTime: 500,
         retries: 10,
       },
-    });
+    };
+
+    if (process.env.NODE_ENV === "production") {
+      const username = config.has("kafka.sasl.username")
+        ? config.get<string | null>("kafka.sasl.username")
+        : null;
+      const password = config.has("kafka.sasl.password")
+        ? config.get<string | null>("kafka.sasl.password")
+        : null;
+
+      if (!username || !password) {
+        throw new Error(
+          "Kafka SASL credentials (kafka.sasl.username and kafka.sasl.password) must be configured in production",
+        );
+      }
+
+      kafkaConfig = {
+        ...kafkaConfig,
+        ssl: true,
+        connectionTimeout: 45000,
+        sasl: {
+          mechanism: "plain",
+          username,
+          password,
+        },
+      };
+    }
+
+    const kafka = new Kafka(kafkaConfig);
     this.consumer = kafka.consumer({ groupId: clientId });
   }
 
